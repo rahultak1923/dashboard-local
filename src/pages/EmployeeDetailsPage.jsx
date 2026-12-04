@@ -1,6 +1,7 @@
+
 import React, { useState, useEffect } from "react";
-import { Users, Mail, Phone, MapPin, Landmark, ExternalLink, RefreshCw, Eye, X } from "lucide-react";
-import { T, bodyFont, displayFont, monoFont, cardStyle, primaryBtn, PageHeader } from "../theme";
+import { Landmark, Briefcase, ExternalLink, RefreshCw, Eye, X } from "lucide-react";
+import { T, bodyFont, displayFont, cardStyle, primaryBtn, PageHeader } from "../theme";
 import { apiRequest } from "../api";
 
 export default function EmployeeDetailsPage() {
@@ -24,16 +25,19 @@ export default function EmployeeDetailsPage() {
     fetchEmployeesFromDB();
   }, []);
 
+  const getExpStatus = (emp) => emp.expStatus || emp.workExperience?.expStatus || "N/A";
+  const getTotalExp = (emp) => emp.totalExperience || emp.workExperience?.totalExperience || "N/A";
+  const getPrevCompany = (emp) => emp.prevCompany || emp.workExperience?.prevCompany || "N/A";
+
   return (
     <div style={{ width: "100%", padding: "0 10px 40px 10px", fontFamily: bodyFont }}>
-      {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
-        <PageHeader 
-          title="Database Employee Details" 
-          subtitle="MongoDB me registered sabhi employees aur unki complete profile details" 
+        <PageHeader
+          title="Database Employee Details"
+          subtitle="MongoDB me registered sabhi employees aur unki complete profile details"
         />
-        <button 
-          onClick={fetchEmployeesFromDB} 
+        <button
+          onClick={fetchEmployeesFromDB}
           style={{ ...primaryBtn, background: T.surface, color: T.text, border: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 6 }}
         >
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
@@ -50,82 +54,84 @@ export default function EmployeeDetailsPage() {
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 18 }}>
-          {employees.map((emp) => (
-            <div 
-              key={emp._id} 
-              style={cardStyle({ 
-                padding: 18, 
-                display: "flex", 
-                flexDirection: "column", 
-                justifyContent: "space-between",
-                gap: 14,
-                border: `1px solid ${T.border}`
-              })}
-            >
-              {/* Profile Top */}
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div style={{
-                  width: 50,
-                  height: 50,
-                  borderRadius: "50%",
-                  background: `linear-gradient(135deg, ${T.primary}, ${T.sky})`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#fff",
-                  fontWeight: 700,
-                  fontSize: 18,
-                  overflow: "hidden",
-                  flexShrink: 0
-                }}>
-                  {emp.photoUrl ? (
-                    <img src={emp.photoUrl} alt={emp.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  ) : (
-                    emp.name ? emp.name.slice(0, 2).toUpperCase() : "DW"
-                  )}
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <h3 style={{ fontFamily: displayFont, fontSize: 16, fontWeight: 700, margin: 0, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {emp.name}
-                  </h3>
-                  <div style={{ fontSize: 12, color: T.primary, fontWeight: 600 }}>
-                    {emp.designation || "Team Member"} • {emp.department || "General"}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: T.textFaint }}>
-                    {emp.email}
-                  </div>
-                </div>
-              </div>
+          {employees.map((emp) => {
+            const expStatus = getExpStatus(emp);
+            const totalExp = getTotalExp(emp);
 
-              {/* Quick Details */}
-              <div style={{ fontSize: 12, color: T.textSoft, display: "flex", flexDirection: "column", gap: 4, background: T.bg, padding: 10, borderRadius: 8 }}>
-                <div><b>Phone:</b> {emp.phone || "N/A"}</div>
-                <div><b>PAN:</b> {emp.panNumber || "N/A"}</div>
-                <div><b>Bank:</b> {emp.bankDetails?.bankName || "N/A"}</div>
-              </div>
-
-              {/* Action Button */}
-              <button
-                onClick={() => setSelectedEmp(emp)}
-                style={{
-                  ...primaryBtn,
-                  width: "100%",
-                  justifyContent: "center",
-                  padding: "8px 12px",
-                  fontSize: 12.5,
+            return (
+              <div
+                key={emp._id}
+                style={cardStyle({
+                  padding: 18,
                   display: "flex",
-                  alignItems: "center",
-                  gap: 6
-                }}
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: 14,
+                  border: `1px solid ${T.border}`
+                })}
               >
-                <Eye size={14} /> Full Details & Docs Dekhein
-              </button>
-            </div>
-          ))}
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{
+                    width: 50,
+                    height: 50,
+                    borderRadius: "50%",
+                    background: `linear-gradient(135deg, ${T.primary}, ${T.sky})`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#fff",
+                    fontWeight: 700,
+                    fontSize: 18,
+                    overflow: "hidden",
+                    flexShrink: 0
+                  }}>
+                    {emp.photoUrl ? (
+                      <img src={emp.photoUrl} alt={emp.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      emp.name ? emp.name.slice(0, 2).toUpperCase() : "DW"
+                    )}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 style={{ fontFamily: displayFont, fontSize: 16, fontWeight: 700, margin: 0, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {emp.name}
+                    </h3>
+                    <div style={{ fontSize: 12, color: T.primary, fontWeight: 600 }}>
+                      {emp.designation || "Team Member"} • {emp.department || "General"}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: T.textFaint }}>
+                      {emp.email}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: 12, color: T.textSoft, display: "flex", flexDirection: "column", gap: 4, background: T.bg, padding: 10, borderRadius: 8 }}>
+                  <div><b>Phone:</b> {emp.phone || "N/A"}</div>
+                  <div><b>PAN:</b> {emp.panNumber || "N/A"}</div>
+                  <div><b>Experience:</b> {expStatus !== "N/A" || totalExp !== "N/A" ? `${expStatus}${totalExp !== "N/A" ? ` (${totalExp})` : ""}` : "N/A"}</div>
+                  <div><b>Bank:</b> {emp.bankDetails?.bankName || "N/A"}</div>
+                </div>
+
+                <button
+                  onClick={() => setSelectedEmp(emp)}
+                  style={{
+                    ...primaryBtn,
+                    width: "100%",
+                    justifyContent: "center",
+                    padding: "8px 12px",
+                    fontSize: 12.5,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6
+                  }}
+                >
+                  <Eye size={14} /> Full Details & Docs Dekhein
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Full Details Modal */}
       {selectedEmp && (
         <div style={{
           position: "fixed",
@@ -148,7 +154,6 @@ export default function EmployeeDetailsPage() {
             boxShadow: T.shadowLg,
             border: `1px solid ${T.border}`
           }}>
-            {/* Modal Header */}
             <div style={{
               background: `linear-gradient(135deg, ${T.primary}, ${T.navy})`,
               padding: "16px 20px",
@@ -160,8 +165,8 @@ export default function EmployeeDetailsPage() {
               <span style={{ fontFamily: displayFont, fontSize: 17, fontWeight: 700 }}>
                 {selectedEmp.name} - Detailed Profile
               </span>
-              <button 
-                onClick={() => setSelectedEmp(null)} 
+              <button
+                onClick={() => setSelectedEmp(null)}
                 style={{ background: "rgba(255,255,255,0.2)", border: "none", borderRadius: "50%", width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff" }}
               >
                 <X size={16} />
@@ -177,6 +182,18 @@ export default function EmployeeDetailsPage() {
                 <div><b>Aadhaar Number:</b> {selectedEmp.aadharNumber ? String(selectedEmp.aadharNumber).replace(/^'/, '') : "N/A"}</div>
                 <div><b>PAN Number:</b> {selectedEmp.panNumber || "N/A"}</div>
                 <div><b>Department:</b> {selectedEmp.department || "General"}</div>
+              </div>
+
+              {/* Work Experience Details */}
+              <div style={{ background: T.bg, padding: 14, borderRadius: 10, border: `1px solid ${T.border}`, fontSize: 13 }}>
+                <div style={{ fontWeight: 700, color: T.text, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                  <Briefcase size={15} color={T.primary} /> Work Experience Details
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8 }}>
+                  <div><b>Status:</b> {getExpStatus(selectedEmp)}</div>
+                  <div><b>Total Experience:</b> {getTotalExp(selectedEmp)}</div>
+                  <div><b>Previous Company:</b> {getPrevCompany(selectedEmp)}</div>
+                </div>
               </div>
 
               {/* Bank Details */}
@@ -224,4 +241,4 @@ export default function EmployeeDetailsPage() {
       )}
     </div>
   );
-}
+} 
