@@ -28,6 +28,12 @@ export default function EmployeesPage({ onNavigateToAdd, employeesList }) {
     return cleanUrl.startsWith("http") ? cleanUrl : null;
   };
 
+  const formatDocLink = (url) => {
+    if (!url) return null;
+    const cleanUrl = url.trim().replace(/^['"]|['"]$/g, '');
+    return cleanUrl.startsWith("http") ? cleanUrl : null;
+  };
+
   const fetchSheetData = () => {
     setLoading(true);
     setSyncMsg("");
@@ -52,12 +58,13 @@ export default function EmployeesPage({ onNavigateToAdd, employeesList }) {
             department: item.department || "General",
             role: item.role || "Team Member",
             image: formatImageSrc(item.photoUrl || item.photo),
-            resume: item.resumeUrl && item.resumeUrl.startsWith("http") ? item.resumeUrl : null,
+            resume: formatDocLink(item.resumeUrl),
 
             // Work Experience Details
             expStatus: item.expStatus || "N/A",
             totalExperience: item.totalExperience || "N/A",
             prevCompany: item.prevCompany || "N/A",
+            prevCompanyDocUrl: formatDocLink(item.prevCompanyDocUrl),
 
             // Documents URLs
             aadharDocUrl: formatImageSrc(item.aadharDocUrl),
@@ -232,7 +239,7 @@ export default function EmployeesPage({ onNavigateToAdd, employeesList }) {
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <b>Resume:</b>
                     <a href={selectedEmployee.resume} target="_blank" rel="noreferrer" style={{ color: T.primary, display: "flex", alignItems: "center", gap: 4, textDecoration: "none", fontWeight: 600 }}>
-                      View PDF <ExternalLink size={13} />
+                      View File <ExternalLink size={13} />
                     </a>
                   </div>
                 )}
@@ -253,6 +260,16 @@ export default function EmployeesPage({ onNavigateToAdd, employeesList }) {
                   <div><b>Status:</b> {selectedEmployee.expStatus || "N/A"}</div>
                   <div><b>Total Experience:</b> {selectedEmployee.totalExperience || "N/A"}</div>
                   <div><b>Previous Company:</b> {selectedEmployee.prevCompany || "N/A"}</div>
+                  <div>
+                    <b>Previous Company Doc:</b>{" "}
+                    {selectedEmployee.prevCompanyDocUrl ? (
+                      <a href={selectedEmployee.prevCompanyDocUrl} target="_blank" rel="noreferrer" style={{ color: T.primary, display: "inline-flex", alignItems: "center", gap: 4, textDecoration: "none", fontWeight: 600 }}>
+                        View Document <ExternalLink size={13} />
+                      </a>
+                    ) : (
+                      "Not Uploaded"
+                    )}
+                  </div>
                 </div>
               </div>
 

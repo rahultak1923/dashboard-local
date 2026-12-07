@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Landmark, Briefcase, ExternalLink, RefreshCw, Eye, X } from "lucide-react";
 import { T, bodyFont, displayFont, cardStyle, primaryBtn, PageHeader } from "../theme";
@@ -28,6 +27,11 @@ export default function EmployeeDetailsPage() {
   const getExpStatus = (emp) => emp.expStatus || emp.workExperience?.expStatus || "N/A";
   const getTotalExp = (emp) => emp.totalExperience || emp.workExperience?.totalExperience || "N/A";
   const getPrevCompany = (emp) => emp.prevCompany || emp.workExperience?.prevCompany || "N/A";
+  const getPrevCompanyDoc = (emp) =>
+    emp.prevCompanyDocUrl ||
+    emp.workExperience?.prevCompanyDocUrl ||
+    emp.documents?.prevCompanyDocUrl ||
+    "";
 
   return (
     <div style={{ width: "100%", padding: "0 10px 40px 10px", fontFamily: bodyFont }}>
@@ -193,6 +197,16 @@ export default function EmployeeDetailsPage() {
                   <div><b>Status:</b> {getExpStatus(selectedEmp)}</div>
                   <div><b>Total Experience:</b> {getTotalExp(selectedEmp)}</div>
                   <div><b>Previous Company:</b> {getPrevCompany(selectedEmp)}</div>
+                  <div>
+                    <b>Previous Company Doc:</b>{" "}
+                    {getPrevCompanyDoc(selectedEmp) ? (
+                      <a href={getPrevCompanyDoc(selectedEmp)} target="_blank" rel="noreferrer" style={{ color: T.primary, textDecoration: "none", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 3 }}>
+                        View <ExternalLink size={12} />
+                      </a>
+                    ) : (
+                      "Not Uploaded"
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -241,4 +255,4 @@ export default function EmployeeDetailsPage() {
       )}
     </div>
   );
-} 
+}
