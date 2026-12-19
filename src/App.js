@@ -372,14 +372,26 @@ export default function ITDashboard() {
                 </div>
               ))}
 
-            {page === "Tasks" && (
-              <TaskManagerPage currentUser={currentUser} searchQuery={searchQuery} />
-            )}
-{page === "SocialMediaPosting" && (
-  <SocialMediaPostingPage currentUser={currentUser} searchQuery={searchQuery} />
-)}
+            {page === "Tasks" &&
+              (isAdmin || userPermissions.canViewTasks ? (
+                <TaskManagerPage currentUser={currentUser} searchQuery={searchQuery} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Access Denied
+                </div>
+              ))}
+
+            {page === "SocialMediaPosting" &&
+              (isAdmin || userPermissions.canViewSocialMediaPosting ? (
+                <SocialMediaPostingPage currentUser={currentUser} searchQuery={searchQuery} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Access Denied
+                </div>
+              ))}
+
             {page === "Employees" &&
-              (isAdmin ? (
+              (isAdmin || userPermissions.canViewEmployeesSheet ? (
                 <EmployeesPage
                   employeesList={employeesList}
                   onNavigateToAdd={() => setPage("AddEmployee")}
@@ -391,7 +403,7 @@ export default function ITDashboard() {
               ))}
 
             {page === "EmployeeDetails" &&
-              (isAdmin ? (
+              (isAdmin || userPermissions.canViewEmployeeDetails ? (
                 <EmployeeDetailsPage />
               ) : (
                 <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
@@ -400,7 +412,7 @@ export default function ITDashboard() {
               ))}
 
             {page === "AddEmployee" &&
-              (isAdmin ? (
+              (isAdmin || userPermissions.canViewEmployeesSheet ? (
                 <AddEmployeePage
                   onBack={() => setPage("Employees")}
                   onAddSuccess={handleAddSuccess}
@@ -498,28 +510,34 @@ export default function ITDashboard() {
               ))}
 
             {page === "Hiring" &&
-              (isAdmin ? (
+              (isAdmin || userPermissions.canViewHiring ? (
                 <HiringPage />
               ) : (
                 <div style={{ padding: 40, textAlign: "center" }}>Access Denied</div>
               ))}
 
             {page === "ChatbotLogs" &&
-              (isAdmin ? (
+              (isAdmin || userPermissions.canViewChatbotLogs ? (
                 <ChatbotLogsPage />
               ) : (
                 <div style={{ padding: 40, textAlign: "center" }}>Access Denied</div>
               ))}
 
             {page === "SeoAudits" &&
-              (isAdmin ? (
+              (isAdmin || userPermissions.canViewSeoAudits ? (
                 <SeoAuditsPage />
               ) : (
                 <div style={{ padding: 40, textAlign: "center" }}>Access Denied</div>
               ))}
-              {page === "SeoTasks" && (
-  <SeoTasksPage currentUser={currentUser} searchQuery={searchQuery} />
-)}
+
+            {page === "SeoTasks" &&
+              (isAdmin || userPermissions.canViewSeoTasks ? (
+                <SeoTasksPage currentUser={currentUser} searchQuery={searchQuery} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Access Denied
+                </div>
+              ))}
           </div>
         </main>
       </div>
