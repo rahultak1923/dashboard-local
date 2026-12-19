@@ -15,6 +15,9 @@ import {
   Trash2,
   X,
   Link2,
+  MapPin,
+  IndianRupee,
+  Calendar,
 } from "lucide-react";
 import { T, bodyFont, displayFont, monoFont, cardStyle, primaryBtn, PageHeader } from "../theme";
 
@@ -22,11 +25,20 @@ import { T, bodyFont, displayFont, monoFont, cardStyle, primaryBtn, PageHeader }
 const HIRING_MASTER_URL = "https://script.google.com/macros/s/AKfycbwF8evx0g9p6uw25z4y_dRMZkBbUEQAWejXU_1DLje5KDtJw7yPcuNv1EPl-9HtbFDe/exec";
 
 const normalizeApplicant = (raw) => {
+  // Exact match pehle, partial match baad mein (taaki "Full Name" aur "Name" 100% sahi mile)
   const getVal = (...keys) => {
+    const rawKeys = Object.keys(raw);
     for (const k of keys) {
-      if (raw[k] !== undefined && raw[k] !== "") return raw[k];
-      const foundKey = Object.keys(raw).find((rk) => rk.trim().toLowerCase().includes(k.toLowerCase()));
-      if (foundKey && raw[foundKey] !== undefined && raw[foundKey] !== "") return raw[foundKey];
+      const exact = rawKeys.find((rk) => rk.trim().toLowerCase() === k.toLowerCase());
+      if (exact && raw[exact] !== undefined && String(raw[exact]).trim() !== "") {
+        return String(raw[exact]).trim();
+      }
+    }
+    for (const k of keys) {
+      const partial = rawKeys.find((rk) => rk.trim().toLowerCase().includes(k.toLowerCase()));
+      if (partial && raw[partial] !== undefined && String(raw[partial]).trim() !== "") {
+        return String(raw[partial]).trim();
+      }
     }
     return "";
   };
@@ -36,19 +48,19 @@ const normalizeApplicant = (raw) => {
     sourceSheetId: raw._sourceSheetId || "",
     sourceType: raw._sourceType || "sheet",
     webappUrl: raw._webappUrl || "",
-    roleLabel: raw._roleLabel || String(getVal("position", "role", "job", "profile") || "General"),
-    name: String(getVal("full name", "name", "candidate", "applicant") || "Candidate"),
-    email: String(getVal("email", "mail")),
-    phone: String(getVal("phone", "whatsapp", "mobile", "contact", "number")),
-    experience: String(getVal("total work experience", "experience", "exp", "years")),
-    currentSalary: String(getVal("current salary", "current ctc")),
-    expectedSalary: String(getVal("expected salary", "expected ctc")),
-    location: String(getVal("current location", "city", "location")),
-    noticePeriod: String(getVal("notice period", "joining", "availability")),
-    portfolio: String(getVal("portfolio", "linkedin", "github", "website", "link")),
-    resume: String(getVal("resume", "cv", "drive", "file", "document")),
-    message: String(getVal("message", "cover", "note", "about", "skills")),
-    status: String(getVal("status") || "New").trim(),
+    roleLabel: raw._roleLabel || getVal("position", "role", "job", "profile") || "General",
+    name: getVal("full name", "candidate name", "applicant name", "name") || "Unnamed Candidate",
+    email: getVal("email id", "email address", "email", "mail"),
+    phone: getVal("phone / whatsapp number", "phone", "whatsapp", "mobile", "contact"),
+    location: getVal("current location / city", "current location", "city", "location"),
+    experience: getVal("total work experience", "work experience", "experience", "exp"),
+    currentSalary: getVal("current / last salary", "current salary", "last salary", "current ctc"),
+    expectedSalary: getVal("expectations", "expected salary", "expected ctc"),
+    portfolio: getVal("portfolio url / drive link", "portfolio", "drive link", "linkedin", "website"),
+    noticePeriod: getVal("notice period / joining availability", "notice period", "joining availability", "joining"),
+    relocateJaipur: getVal("are you willing to relocate to jaipur", "relocate", "jaipur"),
+    resume: getVal("resume", "cv", "resume link"),
+    status: getVal("status") || "New",
     appliedAt: getVal("timestamp", "date", "created", "time"),
   };
 };
@@ -62,7 +74,6 @@ export default function HiringPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [updatingRow, setUpdatingRow] = useState(null);
 
-  // Add New Sheet / URL Modal States
   const [showAddModal, setShowAddModal] = useState(false);
   const [newRoleName, setNewRoleName] = useState("");
   const [newSheetUrl, setNewSheetUrl] = useState("");
@@ -75,7 +86,9 @@ export default function HiringPage() {
     }
     try {
       setLoading(true);
-      const sRes = await fetch(`${HIRING_MASTER_URL}?action=getSources`,{ redirect: "follow" });
+      const sRes = await fetch(`${HIRING_MASTER_URL}?action=getSources&t=${Date.now()}`, {
+        redirect: "follow",
+      });
       const sData = await sRes.json();
       const loadedSources = sData.sources || [];
       setSources(loadedSources);
@@ -87,7 +100,8 @@ export default function HiringPage() {
       }
 
       const aRes = await fetch(
-        `${HIRING_MASTER_URL}?action=getApplications&sourceId=${encodeURIComponent(targetSourceId)}`
+        `${HIRING_MASTER_URL}?action=getApplications&sourceId=${encodeURIComponent(targetSourceId)}&t=${Date.now()}`,
+        { redirect: "follow" }
       );
       const aData = await aRes.json();
       const list = aData.applications || [];
@@ -106,7 +120,7 @@ export default function HiringPage() {
   const handleAddJobSource = async (e) => {
     e.preventDefault();
     if (!newRoleName.trim() || !newSheetUrl.trim()) {
-      alert("Role Name aur Google Sheet URL / Web App URL dono daalein.");
+      alert("Role Name aur Google Sheet URL dono daalein.");
       return;
     }
 
@@ -122,15 +136,25 @@ export default function HiringPage() {
           sheetIdOrUrl: newSheetUrl.trim(),
         }),
       });
-      const result = await res.json();
+
+      const rawText = await res.text();
+      let result;
+      try {
+        result = JSON.parse(rawText);
+      } catch (err) {
+        alert("⚠️ Apps Script ne valid JSON nahi bheja. Deploy settings mein 'Who has access: Anyone' check karein.");
+        return;
+      }
+
       if (result.success) {
+        alert(`✅ "${newRoleName.trim()}" Google Sheet ('Job_Sources' tab) mein save aur connect ho gaya!`);
         setNewRoleName("");
         setNewSheetUrl("");
         setShowAddModal(false);
         setSelectedSourceId(result.id);
         fetchSourcesAndApplications(result.id);
       } else {
-        alert("❌ Error: " + (result.message || "Sheet access nahi ho payi. Check karein ki sheet aapke Google account se accessible ho."));
+        alert("❌ Sheet Save Error: " + (result.message || "Sheet access nahi ho payi."));
       }
     } catch (err) {
       alert("Error adding job source: " + err.message);
@@ -140,19 +164,14 @@ export default function HiringPage() {
   };
 
   const handleDeleteSource = async (src) => {
-    if (!window.confirm(`Kya aap "${src.roleName}" ko list se hatana chahte hain? (Original Google Sheet delete nahi hogi)`)) {
-      return;
-    }
+    if (!window.confirm(`Kya aap "${src.roleName}" ko list se hatana chahte hain?`)) return;
     try {
       setSavingSource(true);
       const res = await fetch(HIRING_MASTER_URL, {
         method: "POST",
         redirect: "follow",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "deleteJobSource",
-          id: src.id,
-        }),
+        body: JSON.stringify({ action: "deleteJobSource", id: src.id }),
       });
       const result = await res.json();
       if (result.success) {
@@ -206,6 +225,7 @@ export default function HiringPage() {
         a.name.toLowerCase().includes(q) ||
         a.email.toLowerCase().includes(q) ||
         a.phone.toLowerCase().includes(q) ||
+        a.location.toLowerCase().includes(q) ||
         a.roleLabel.toLowerCase().includes(q);
       const matchesStatus = statusFilter === "All" || a.status.toLowerCase() === statusFilter.toLowerCase();
       return matchesSearch && matchesStatus;
@@ -222,7 +242,7 @@ export default function HiringPage() {
 
   return (
     <div style={{ width: "100%", padding: "0 10px 40px 10px", fontFamily: bodyFont }}>
-      {/* Top Header & Role Switcher */}
+      {/* Header & Role Dropdown */}
       <div
         style={{
           display: "flex",
@@ -235,11 +255,10 @@ export default function HiringPage() {
       >
         <PageHeader
           title={`Hiring & Resumes (${filteredApplicants.length})`}
-          subtitle="Dropdown se kisi bhi job role (Video Editor, Graphic Designer, etc.) ki sheet switch karein"
+          subtitle="Candidate Name, City, Experience, Salary Expectations, Notice Period, Relocation & Resume"
         />
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          {/* Job Role Dropdown */}
           <select
             value={selectedSourceId}
             onChange={(e) => setSelectedSourceId(e.target.value)}
@@ -279,19 +298,14 @@ export default function HiringPage() {
 
           <button
             onClick={() => setShowAddModal(true)}
-            style={{
-              ...primaryBtn,
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-            }}
+            style={{ ...primaryBtn, display: "flex", alignItems: "center", gap: 6 }}
           >
             <Plus size={16} /> Add Job Sheet / URL
           </button>
         </div>
       </div>
 
-      {/* Connected Sheets Pills */}
+      {/* Connected Job Roles Pills */}
       {sources.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18, flexWrap: "wrap" }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: T.textSoft }}>Connected Roles:</span>
@@ -426,7 +440,7 @@ export default function HiringPage() {
           <Search size={14} color={T.textFaint} />
           <input
             type="text"
-            placeholder="Search candidate, phone, role..."
+            placeholder="Search name, city, phone, role..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: 13 }}
@@ -434,14 +448,14 @@ export default function HiringPage() {
         </div>
       </div>
 
-      {/* Applicants Table */}
+      {/* Applicants Full Details Table */}
       {loading ? (
         <div style={{ padding: 50, textAlign: "center", color: T.textFaint }}>
           Google Sheets se candidates load ho rahe hain...
         </div>
       ) : sources.length === 0 ? (
         <div style={cardStyle({ padding: 50, textAlign: "center", color: T.textFaint })}>
-          Abhi koi Job Sheet connected nahi hai. Upar <b>"+ Add Job Sheet / URL"</b> par click karke Video Editor ya Graphic Designer ki Google Sheet link add karein!
+          Abhi koi Job Sheet connected nahi hai. Upar <b>"+ Add Job Sheet / URL"</b> par click karke Google Sheet link add karein!
         </div>
       ) : filteredApplicants.length === 0 ? (
         <div style={cardStyle({ padding: 50, textAlign: "center", color: T.textFaint })}>
@@ -449,15 +463,16 @@ export default function HiringPage() {
         </div>
       ) : (
         <div style={cardStyle({ overflowX: "auto", border: `1px solid ${T.border}` })}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ background: T.bg, textAlign: "left", color: T.textSoft }}>
-                <th style={{ padding: "12px 16px", borderBottom: `1px solid ${T.border}` }}>Candidate</th>
-                <th style={{ padding: "12px 16px", borderBottom: `1px solid ${T.border}` }}>Job Role</th>
-                <th style={{ padding: "12px 16px", borderBottom: `1px solid ${T.border}` }}>Contact</th>
-                <th style={{ padding: "12px 16px", borderBottom: `1px solid ${T.border}` }}>Resume / Portfolio</th>
-                <th style={{ padding: "12px 16px", borderBottom: `1px solid ${T.border}` }}>Date</th>
-                <th style={{ padding: "12px 16px", borderBottom: `1px solid ${T.border}` }}>Status</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Candidate & City</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Contact</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Role & Exp</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Salary (Curr / Exp)</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Notice & Jaipur</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Resume & Portfolio</th>
+                <th style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}` }}>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -466,59 +481,29 @@ export default function HiringPage() {
                 const rowKey = `${app.sourceSheetId}_${app.rowNumber}`;
                 return (
                   <tr key={rowKey || idx} style={{ borderBottom: `1px solid ${T.border}` }}>
-                  <td style={{ padding: "12px 16px" }}>
-  <span
-    style={{
-      display: "inline-flex",
-      alignItems: "center",
-      gap: 5,
-      background: T.bg,
-      padding: "4px 10px",
-      borderRadius: 7,
-      fontWeight: 600,
-      fontSize: 12.5,
-    }}
-  >
-    <Briefcase size={12} color={T.primary} /> {app.roleLabel}
-  </span>
-  {app.experience && (
-    <div style={{ fontSize: 11.5, color: T.textSoft, marginTop: 4 }}>
-      Exp: <b>{app.experience}</b> {app.location ? `• ${app.location}` : ""}
-    </div>
-  )}
-  {(app.currentSalary || app.expectedSalary) && (
-    <div style={{ fontSize: 11.5, color: T.textFaint, marginTop: 2 }}>
-      CTC: {app.currentSalary || "-"} → Exp: {app.expectedSalary || "-"}
-    </div>
-  )}
-  {app.noticePeriod && (
-    <div style={{ fontSize: 11, color: T.primary, marginTop: 2 }}>
-      Notice: {app.noticePeriod}
-    </div>
-  )}
-</td>
-
-                    <td style={{ padding: "12px 16px" }}>
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                          background: T.bg,
-                          padding: "4px 10px",
-                          borderRadius: 7,
-                          fontWeight: 600,
-                          fontSize: 12.5,
-                        }}
-                      >
-                        <Briefcase size={12} color={T.primary} /> {app.roleLabel}
-                      </span>
-                      {app.experience && (
-                        <div style={{ fontSize: 11.5, color: T.textFaint, marginTop: 4 }}>Exp: {app.experience}</div>
+                    {/* 1. Full Name + City + Date */}
+                    <td style={{ padding: "12px 14px" }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, color: T.text, fontFamily: displayFont }}>
+                        {app.name}
+                      </div>
+                      {app.location && (
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: T.textSoft, marginTop: 3 }}>
+                          <MapPin size={12} color={T.primary} /> {app.location}
+                        </div>
+                      )}
+                      {app.appliedAt && (
+                        <div style={{ fontSize: 11, color: T.textFaint, fontFamily: monoFont, marginTop: 2 }}>
+                          {new Date(app.appliedAt).toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </div>
                       )}
                     </td>
 
-                    <td style={{ padding: "12px 16px", fontSize: 12.5 }}>
+                    {/* 2. Contact (Phone & Email) */}
+                    <td style={{ padding: "12px 14px", fontSize: 12.5 }}>
                       {app.phone && (
                         <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 3 }}>
                           <Phone size={12} color={T.good} />
@@ -534,8 +519,64 @@ export default function HiringPage() {
                       )}
                     </td>
 
-                    <td style={{ padding: "12px 16px" }}>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {/* 3. Job Role & Total Experience */}
+                    <td style={{ padding: "12px 14px" }}>
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          background: T.bg,
+                          padding: "4px 9px",
+                          borderRadius: 7,
+                          fontWeight: 700,
+                          fontSize: 12,
+                          color: T.primary,
+                        }}
+                      >
+                        <Briefcase size={12} /> {app.roleLabel}
+                      </span>
+                      <div style={{ fontSize: 12, color: T.textSoft, marginTop: 5 }}>
+                        Exp: <b>{app.experience || "Fresher / 0"}</b>
+                      </div>
+                    </td>
+
+                    {/* 4. Current / Last Salary & Expectations */}
+                    <td style={{ padding: "12px 14px", fontSize: 12.5 }}>
+                      <div style={{ color: T.textSoft }}>
+                        Current: <b style={{ color: T.text }}>{app.currentSalary || "—"}</b>
+                      </div>
+                      <div style={{ color: T.textSoft, marginTop: 3 }}>
+                        Expected: <b style={{ color: T.good }}>{app.expectedSalary || "—"}</b>
+                      </div>
+                    </td>
+
+                    {/* 5. Notice Period & Willing to Relocate to Jaipur */}
+                    <td style={{ padding: "12px 14px", fontSize: 12 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, color: T.text, fontWeight: 600 }}>
+                        <Calendar size={12} color={T.warn} /> {app.noticePeriod || "Immediate"}
+                      </div>
+                      {app.relocateJaipur && (
+                        <div style={{ marginTop: 4 }}>
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              borderRadius: 6,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: app.relocateJaipur.toLowerCase().includes("yes") ? T.goodSoft : T.badSoft,
+                              color: app.relocateJaipur.toLowerCase().includes("yes") ? T.good : T.bad,
+                            }}
+                          >
+                            Jaipur Relocate: {app.relocateJaipur}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 6. Resume & Portfolio URL */}
+                    <td style={{ padding: "12px 14px" }}>
+                      <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
                         {app.resume && app.resume.startsWith("http") ? (
                           <a
                             href={app.resume}
@@ -557,7 +598,7 @@ export default function HiringPage() {
                             <FileText size={12} /> Resume
                           </a>
                         ) : (
-                          <span style={{ fontSize: 12, color: T.textFaint }}>No link</span>
+                          <span style={{ fontSize: 12, color: T.textFaint }}>No Resume</span>
                         )}
 
                         {app.portfolio && app.portfolio.startsWith("http") && (
@@ -584,17 +625,8 @@ export default function HiringPage() {
                       </div>
                     </td>
 
-                    <td style={{ padding: "12px 16px", fontFamily: monoFont, fontSize: 12, color: T.textSoft }}>
-                      {app.appliedAt
-                        ? new Date(app.appliedAt).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : "Recent"}
-                    </td>
-
-                    <td style={{ padding: "12px 16px" }}>
+                    {/* 7. Status */}
+                    <td style={{ padding: "12px 14px" }}>
                       <select
                         disabled={updatingRow === rowKey}
                         value={app.status}
@@ -704,7 +736,7 @@ export default function HiringPage() {
                   }}
                 />
                 <span style={{ fontSize: 11.5, color: T.textFaint, display: "block", marginTop: 5 }}>
-                  Tip: Seedha browser se Google Sheet ka URL copy karke paste kar dein — alag Apps Script deploy karne ki zaroorat nahi!
+                  Saved links aapki Master Google Sheet ke <b>Job_Sources</b> tab mein store hote hain.
                 </span>
               </div>
 

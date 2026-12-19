@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   LayoutGrid,
   LogOut,
@@ -10,36 +10,132 @@ import {
   Star,
   FileText,
   CalendarCheck,
+  CalendarOff,
   Briefcase,
   MessageSquare,
+  Activity,
+  ShieldCheck,
+  ListTodo,
+ Share2,
+  Search,
 } from "lucide-react";
+import {
+  PORTAL_NAV_ITEMS,
+  DEFAULT_EMPLOYEE_PERMISSIONS,
+  PERM_SCRIPT_URL,
+  APPROVAL_STORAGE_KEY,
+} from "../config/portalNavConfig";
 
-export default function Sidebar({ currentPage, setPage, onLogout, currentUser, sidebarOpen, setSidebarOpen }) {
-  const isAdmin = currentUser?.role === "admin";
+const ICON_BY_PAGE = {
+  Overview: LayoutGrid,
+  Tasks: ListTodo,
+  Employees: FileSpreadsheet,
+  EmployeeDetails: Database,
+  Hiring: Briefcase,
+  ChatbotLogs: MessageSquare,
+  SeoAudits: Activity,
+  Approvals: ShieldCheck,
+  Attendance: CalendarCheck,
+  Leaves: CalendarOff,
+  LeaveApprovals: CalendarCheck,
+  Blogs: FileText,
+  Ratings: Star,
+  Profile: User,
+  SocialMediaPosting: Share2,
+  SeoTasks: Search,
+};
 
-  const navItems = [
-    { label: "Overview", displayLabel: "Overview", icon: LayoutGrid },
-  ];
+export function resolveUserPermissions(currentUser) {
+  if (!currentUser) return { ...DEFAULT_EMPLOYEE_PERMISSIONS };
 
-  // Sirf Admin ke liye Sheet aur Database directory tabs
-  if (isAdmin) {
-    navItems.push({ label: "Employees", displayLabel: "Employees (Sheet)", icon: FileSpreadsheet });
-    navItems.push({ label: "EmployeeDetails", displayLabel: "Employee Details (DB)", icon: Database });
-    navItems.push({ label: "Hiring", displayLabel: "Hiring & Resumes", icon: Briefcase });
-    navItems.push({ label: "ChatbotLogs", displayLabel: "Chotu AI Logs", icon: MessageSquare });
+  if (String(currentUser.role || "").toLowerCase() === "admin") {
+    return Object.keys(DEFAULT_EMPLOYEE_PERMISSIONS).reduce((acc, k) => {
+      acc[k] = true;
+      return acc;
+    }, {});
   }
 
-  // Biometric Attendance tab (Admin & Employee dono ke liye)
-  navItems.push({ label: "Attendance", displayLabel: "Attendance", icon: CalendarCheck });
+  const emailKey = String(currentUser.email || "").trim().toLowerCase();
+  let cached = {};
+  try {
+    const map = JSON.parse(localStorage.getItem(APPROVAL_STORAGE_KEY) || "{}");
+    if (emailKey && map[emailKey]) {
+      cached = map[emailKey];
+    }
+  } catch {
+    cached = {};
+  }
 
-  // Blogs tab (Admin & Employee dono ke liye)
-  navItems.push({ label: "Blogs", displayLabel: "Blogs", icon: FileText });
+  return {
+    ...DEFAULT_EMPLOYEE_PERMISSIONS,
+    ...(currentUser.permissions || {}),
+    ...cached,
+  };
+}
 
-  // Performance & Ratings tab (Sabhi ke liye)
-  navItems.push({ label: "Ratings", displayLabel: "Performance & Ratings", icon: Star });
+export default function Sidebar({
+  currentPage,
+  setPage,
+  onLogout,
+  currentUser,
+  sidebarOpen,
+  setSidebarOpen,
+  userPermissions,
+}) {
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
+  const [livePerms, setLivePerms] = useState(() =>
+    userPermissions || resolveUserPermissions(currentUser)
+  );
 
-  // My Profile option
-  navItems.push({ label: "Profile", displayLabel: "My Profile", icon: User });
+  useEffect(() => {
+    setLivePerms(userPermissions || resolveUserPermissions(currentUser));
+  }, [currentUser, userPermissions]);
+
+  useEffect(() => {
+    const email = String(currentUser?.email || "").trim().toLowerCase();
+    if (!email || isAdmin) return;
+
+    let active = true;
+    fetch(
+      `${PERM_SCRIPT_URL}?action=getPermissions&email=${encodeURIComponent(email)}&t=${Date.now()}`,
+      {
+        method: "GET",
+        redirect: "follow",
+      }
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active || !data?.permissions) return;
+        const merged = { ...DEFAULT_EMPLOYEE_PERMISSIONS, ...data.permissions };
+        setLivePerms(merged);
+        try {
+          const map = JSON.parse(localStorage.getItem(APPROVAL_STORAGE_KEY) || "{}");
+          map[email] = merged;
+          localStorage.setItem(APPROVAL_STORAGE_KEY, JSON.stringify(map));
+        } catch {
+          // ignore storage errors
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.email, isAdmin]);
+
+  const perms = isAdmin
+    ? Object.keys(DEFAULT_EMPLOYEE_PERMISSIONS).reduce((acc, k) => {
+        acc[k] = true;
+        return acc;
+      }, {})
+    : { ...DEFAULT_EMPLOYEE_PERMISSIONS, ...(livePerms || {}) };
+
+  const visibleNavItems = PORTAL_NAV_ITEMS.filter((item) => {
+    if (item.employeeOnly && isAdmin) return false;
+    if (item.adminOnly) return isAdmin;
+    if (!item.permissionKey) return true;
+    return isAdmin || Boolean(perms[item.permissionKey]);
+  });
 
   return (
     <aside
@@ -50,13 +146,21 @@ export default function Sidebar({ currentPage, setPage, onLogout, currentUser, s
         padding: "24px 16px",
         display: "flex",
         flexDirection: "column",
-        gap: 28,
-        minHeight: "100vh",
+        gap: 24,
+        height: "100vh",
+        overflowY: "auto",
         zIndex: 50,
       }}
     >
-      {/* Brand Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 8px" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0 8px",
+          flexShrink: 0,
+        }}
+      >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div
             style={{
@@ -100,19 +204,23 @@ export default function Sidebar({ currentPage, setPage, onLogout, currentUser, s
         )}
       </div>
 
-      {/* Navigation List */}
-      <nav style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {navItems.map(({ label, displayLabel, icon: Icon }) => {
+      <nav style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+        {visibleNavItems.map((item) => {
+          const Icon = ICON_BY_PAGE[item.key] || LayoutGrid;
+          const displayLabel =
+            (isAdmin || (item.key === "Leaves" && perms.canApproveLeaves)) && item.adminLabel
+              ? item.adminLabel
+              : item.label;
           const active =
-            currentPage === label ||
-            (currentPage === "AddEmployee" && label === "Employees") ||
-            (currentPage === "BlogEditor" && label === "Blogs");
+            currentPage === item.key ||
+            (currentPage === "AddEmployee" && item.key === "Employees") ||
+            (currentPage === "BlogEditor" && item.key === "Blogs");
 
           return (
             <div
-              key={label}
+              key={item.key}
               onClick={() => {
-                setPage(label);
+                setPage(item.key);
                 if (setSidebarOpen) setSidebarOpen(false);
               }}
               style={{
@@ -136,8 +244,7 @@ export default function Sidebar({ currentPage, setPage, onLogout, currentUser, s
         })}
       </nav>
 
-      {/* Logout Button */}
-      <div style={{ marginTop: "auto" }}>
+      <div style={{ marginTop: "auto", paddingTop: 12, flexShrink: 0 }}>
         <button
           onClick={onLogout}
           style={{

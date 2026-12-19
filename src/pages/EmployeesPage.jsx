@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { RefreshCw, Plus, Mail, Phone, Briefcase, X, ExternalLink } from "lucide-react";
 import { T, bodyFont, displayFont, cardStyle, primaryBtn, PageHeader } from "../theme";
 
@@ -97,9 +97,9 @@ export default function EmployeesPage({ onNavigateToAdd, employeesList }) {
       });
   };
 
-  useEffect(() => {
-    fetchSheetData();
-  }, []);
+useEffect(() => {
+  fetchSheetData();
+}, [fetchSheetData]);
 
   return (
     <div style={{ width: "100%", padding: "0 10px" }}>

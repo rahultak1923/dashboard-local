@@ -2,24 +2,32 @@ import React, { useState, useEffect } from "react";
 import { Search, ChevronDown, Menu, LogOut, User, LayoutGrid } from "lucide-react";
 import { T, bodyFont, displayFont, responsiveCSS, cardStyle } from "./theme";
 import OverviewPage from "./pages/OverviewPage";
+import TaskManagerPage from "./pages/TaskManagerPage";
 import EmployeesPage from "./pages/EmployeesPage";
 import AddEmployeePage from "./pages/AddEmployeePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ProfilePage from "./pages/ProfilePage";
 import EmployeeDetailsPage from "./pages/EmployeeDetailsPage";
-import Sidebar from "./components/Sidebar";
+import AccessApprovalsPage from "./pages/AccessApprovalsPage";
+import Sidebar, { resolveUserPermissions } from "./components/Sidebar";
 import RatingsPage from "./pages/RatingsPage";
 import BlogsPage from "./pages/BlogsPage";
 import BlogEditorPage from "./pages/BlogEditorPage";
 import AttendancePage from "./pages/AttendancePage";
+import LeaveManagementPage from "./pages/LeaveManagementPage";
 import HiringPage from "./pages/HiringPage";
 import ChatbotLogsPage from "./pages/ChatbotLogsPage";
+import SeoAuditsPage from "./pages/SeoAuditsPage";
+import { PERM_SCRIPT_URL, APPROVAL_STORAGE_KEY } from "./config/portalNavConfig";
+import SocialMediaPostingPage from "./pages/SocialMediaPostingPage";
+import SeoTasksPage from "./pages/SeoTasksPage";
 
 export default function ITDashboard() {
   const [isAuthed, setIsAuthed] = useState(false);
   const [authView, setAuthView] = useState("login");
   const [currentUser, setCurrentUser] = useState(null);
+  const [userPermissions, setUserPermissions] = useState(() => resolveUserPermissions(null));
 
   const [page, setPage] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -38,6 +46,7 @@ export default function ITDashboard() {
         setIsAuthed(true);
         const parsedUser = JSON.parse(user);
         setCurrentUser(parsedUser);
+        setUserPermissions(resolveUserPermissions(parsedUser));
       } catch (e) {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
@@ -46,21 +55,48 @@ export default function ITDashboard() {
   }, []);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/service-worker.js")
-          .then((reg) => console.log("Service Worker Active!", reg))
-          .catch((err) => console.error("Service Worker failed:", err));
-      });
+    const email = String(currentUser?.email || "").trim().toLowerCase();
+    const isAdminUser = String(currentUser?.role || "").toLowerCase() === "admin";
+
+    if (!currentUser || isAdminUser || !email) {
+      setUserPermissions(resolveUserPermissions(currentUser));
+      return;
     }
-  }, []);
+
+    let active = true;
+    fetch(
+      `${PERM_SCRIPT_URL}?action=getPermissions&email=${encodeURIComponent(email)}&t=${Date.now()}`,
+      {
+        method: "GET",
+        redirect: "follow",
+      }
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active || !data?.permissions) return;
+        const nextPerms = { ...resolveUserPermissions(currentUser), ...data.permissions };
+        setUserPermissions(nextPerms);
+        try {
+          const map = JSON.parse(localStorage.getItem(APPROVAL_STORAGE_KEY) || "{}");
+          map[email] = nextPerms;
+          localStorage.setItem(APPROVAL_STORAGE_KEY, JSON.stringify(map));
+        } catch {
+          // ignore storage errors
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setIsAuthed(false);
     setCurrentUser(null);
+    setUserPermissions(resolveUserPermissions(null));
     setAuthView("login");
     setProfileMenuOpen(false);
     setPage("Overview");
@@ -69,6 +105,7 @@ export default function ITDashboard() {
   const handleLoginSuccess = (userData) => {
     setIsAuthed(true);
     setCurrentUser(userData);
+    setUserPermissions(resolveUserPermissions(userData));
     setPage("Overview");
   };
 
@@ -95,6 +132,8 @@ export default function ITDashboard() {
       </div>
     );
   }
+
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
 
   const traffic = [
     { t: "00:00", in: 240, out: 180 },
@@ -138,6 +177,7 @@ export default function ITDashboard() {
           setPage={setPage}
           onLogout={handleLogout}
           currentUser={currentUser}
+          userPermissions={userPermissions}
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
         />
@@ -171,18 +211,25 @@ export default function ITDashboard() {
               <div>
                 <h1 style={{ fontFamily: displayFont, fontSize: 20, fontWeight: 600, margin: 0, color: T.text }}>
                   {page === "Overview" && "Operations Overview"}
+                  {page === "Tasks" && "Task Board & Assignment"}
                   {page === "Employees" && "Employee Directory & CRM"}
                   {page === "EmployeeDetails" && "Employee Details (Database)"}
                   {page === "AddEmployee" && "Register New Employee"}
+                  {page === "Approvals" && "Employee Access & Approvals"}
                   {page === "Attendance" && "Biometric Attendance & Logs"}
+                  {page === "Leaves" && "Leave Management"}
                   {page === "Blogs" && "Blogs & Content Publishing"}
                   {page === "BlogEditor" && (editingBlog ? "Edit Blog Post" : "Write New Blog")}
                   {page === "Ratings" && "Performance & Ratings"}
                   {page === "Profile" && "My Account Profile"}
                   {page === "Hiring" && "Hiring & Job Applications"}
+                  {page === "ChatbotLogs" && "Chotu AI Chat Logs"}
+                  {page === "SeoAudits" && "SEO Audit Leads"}
+                  {page === "SocialMediaPosting" && "Social Media Posting"}
+                  {page === "SeoTasks" && "SEO Task Board"}
                 </h1>
                 <p style={{ fontFamily: bodyFont, fontSize: 12.5, color: T.textSoft, margin: "2px 0 0" }}>
-                  {currentUser?.role === "admin" ? "Admin Management Console" : "Employee Portal"}
+                  {isAdmin ? "Admin Management Console" : "Employee Portal"}
                 </p>
               </div>
             </div>
@@ -259,26 +306,28 @@ export default function ITDashboard() {
                       zIndex: 100,
                     })}
                   >
-                    <div
-                      onClick={() => {
-                        setPage("Profile");
-                        setProfileMenuOpen(false);
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        padding: "8px 10px",
-                        cursor: "pointer",
-                        color: T.text,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        borderRadius: 6,
-                        borderBottom: `1px solid ${T.border}`,
-                      }}
-                    >
-                      <User size={15} color={T.primary} /> My Profile
-                    </div>
+                    {(isAdmin || userPermissions.canEditProfile) && (
+                      <div
+                        onClick={() => {
+                          setPage("Profile");
+                          setProfileMenuOpen(false);
+                        }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          padding: "8px 10px",
+                          cursor: "pointer",
+                          color: T.text,
+                          fontSize: 13,
+                          fontWeight: 600,
+                          borderRadius: 6,
+                          borderBottom: `1px solid ${T.border}`,
+                        }}
+                      >
+                        <User size={15} color={T.primary} /> My Profile
+                      </div>
+                    )}
 
                     <div
                       onClick={handleLogout}
@@ -303,97 +352,177 @@ export default function ITDashboard() {
             </div>
           </div>
 
-          {/* PAGE ROUTING LOGIC */}
           <div style={{ width: "100%", boxSizing: "border-box" }}>
-            {page === "Overview" && (
-              <OverviewPage
-                traffic={traffic}
-                latency={latency}
-                fleet={fleet}
-                tickets={tickets}
-                totalIn={totalIn}
-                range={range}
-                setRange={setRange}
-                goto={(target) => setPage(target)}
-              />
-            )}
+            {page === "Overview" &&
+              (isAdmin || userPermissions.canViewOverview ? (
+                <OverviewPage
+                  traffic={traffic}
+                  latency={latency}
+                  fleet={fleet}
+                  tickets={tickets}
+                  totalIn={totalIn}
+                  range={range}
+                  setRange={setRange}
+                  goto={(target) => setPage(target)}
+                  currentUser={currentUser}
+                />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Overview access admin ne block kiya hai.
+                </div>
+              ))}
 
+            {page === "Tasks" && (
+              <TaskManagerPage currentUser={currentUser} searchQuery={searchQuery} />
+            )}
+{page === "SocialMediaPosting" && (
+  <SocialMediaPostingPage currentUser={currentUser} searchQuery={searchQuery} />
+)}
             {page === "Employees" &&
-              (currentUser?.role === "admin" ? (
+              (isAdmin ? (
                 <EmployeesPage
                   employeesList={employeesList}
                   onNavigateToAdd={() => setPage("AddEmployee")}
                 />
               ) : (
                 <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
-                  ⚠️ Access Denied
+                  Access Denied
                 </div>
               ))}
 
             {page === "EmployeeDetails" &&
-              (currentUser?.role === "admin" ? (
+              (isAdmin ? (
                 <EmployeeDetailsPage />
               ) : (
                 <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
-                  ⚠️ Access Denied
+                  Access Denied
                 </div>
               ))}
 
             {page === "AddEmployee" &&
-              (currentUser?.role === "admin" ? (
+              (isAdmin ? (
                 <AddEmployeePage
                   onBack={() => setPage("Employees")}
                   onAddSuccess={handleAddSuccess}
                 />
               ) : (
                 <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
-                  ⚠️ Access Denied
+                  Access Denied
                 </div>
               ))}
 
-            {page === "Attendance" && <AttendancePage currentUser={currentUser} />}
+            {page === "Approvals" &&
+              (isAdmin || userPermissions.canManageApprovals ? (
+                <AccessApprovalsPage currentUser={currentUser} userPermissions={userPermissions} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Access Denied
+                </div>
+              ))}
 
-            {page === "Blogs" && (
-              <BlogsPage
-                onNavigateCreate={() => {
-                  setEditingBlog(null);
-                  setPage("BlogEditor");
-                }}
-                onNavigateEdit={(blog) => {
-                  setEditingBlog(blog);
-                  setPage("BlogEditor");
-                }}
-              />
-            )}
+            {page === "Attendance" &&
+              (isAdmin || userPermissions.canViewAttendance ? (
+                <AttendancePage currentUser={currentUser} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Attendance access admin ne block kiya hai.
+                </div>
+              ))}
 
-            {page === "BlogEditor" && (
-              <BlogEditorPage
-                currentUser={currentUser}
-                editingBlog={editingBlog}
-                onBack={() => {
-                  setEditingBlog(null);
-                  setPage("Blogs");
-                }}
-                onSaveSuccess={() => {
-                  setEditingBlog(null);
-                  setPage("Blogs");
-                }}
-              />
-            )}
+            {page === "Leaves" &&
+              (isAdmin || userPermissions.canRequestLeave ? (
+                <LeaveManagementPage currentUser={currentUser} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Leave request access admin ne block kiya hai.
+                </div>
+              ))}
 
-            {page === "Ratings" && <RatingsPage currentUser={currentUser} />}
+            {page === "Blogs" &&
+              (isAdmin || userPermissions.canPublishBlogs ? (
+                <BlogsPage
+                  onNavigateCreate={() => {
+                    setEditingBlog(null);
+                    setPage("BlogEditor");
+                  }}
+                  onNavigateEdit={(blog) => {
+                    setEditingBlog(blog);
+                    setPage("BlogEditor");
+                  }}
+                />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Blogs access admin ne block kiya hai.
+                </div>
+              ))}
 
-            {page === "Profile" && (
-              <ProfilePage
-                onBack={() => setPage("Overview")}
-                onProfileUpdated={(updated) => setCurrentUser(updated)}
-              />
-            )}
-            {page === "Hiring" && (currentUser?.role === "admin" ? <HiringPage /> : <div style={{ padding: 40, textAlign: "center" }}>⚠️ Access Denied</div>)}
-            {page === "ChatbotLogs" && (currentUser?.role === "admin" ? <ChatbotLogsPage /> : <div style={{ padding: 40, textAlign: "center" }}>⚠️ Access Denied</div>)}
+            {page === "BlogEditor" &&
+              (isAdmin || userPermissions.canPublishBlogs ? (
+                <BlogEditorPage
+                  currentUser={currentUser}
+                  editingBlog={editingBlog}
+                  onBack={() => {
+                    setEditingBlog(null);
+                    setPage("Blogs");
+                  }}
+                  onSaveSuccess={() => {
+                    setEditingBlog(null);
+                    setPage("Blogs");
+                  }}
+                />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Blog editor access admin ne block kiya hai.
+                </div>
+              ))}
+
+            {page === "Ratings" &&
+              (isAdmin || userPermissions.canViewRatings ? (
+                <RatingsPage currentUser={currentUser} />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Performance & Ratings access admin ne block kiya hai.
+                </div>
+              ))}
+
+            {page === "Profile" &&
+              (isAdmin || userPermissions.canEditProfile ? (
+                <ProfilePage
+                  onBack={() => setPage("Overview")}
+                  onProfileUpdated={(updated) => setCurrentUser(updated)}
+                />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+                  Profile access admin ne block kiya hai.
+                </div>
+              ))}
+
+            {page === "Hiring" &&
+              (isAdmin ? (
+                <HiringPage />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center" }}>Access Denied</div>
+              ))}
+
+            {page === "ChatbotLogs" &&
+              (isAdmin ? (
+                <ChatbotLogsPage />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center" }}>Access Denied</div>
+              ))}
+
+            {page === "SeoAudits" &&
+              (isAdmin ? (
+                <SeoAuditsPage />
+              ) : (
+                <div style={{ padding: 40, textAlign: "center" }}>Access Denied</div>
+              ))}
+              {page === "SeoTasks" && (
+  <SeoTasksPage currentUser={currentUser} searchQuery={searchQuery} />
+)}
           </div>
         </main>
       </div>
-    </div> 
+    </div>
   );
 }

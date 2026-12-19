@@ -1,0 +1,120 @@
+const SHEET_NAME = 'Sheet1'; // Apni tab ka naam check kar lein
+const FOLDER_NAME = 'DW_Blog_Images';
+
+function getOrCreateFolder() {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  if (folders.hasNext()) return folders.next();
+  return DriveApp.createFolder(FOLDER_NAME);
+}
+
+function saveBase64ImageToDrive(base64Data, fileName, mimeType) {
+  const folder = getOrCreateFolder();
+  const decoded = Utilities.base64Decode(base64Data);
+  const blob = Utilities.newBlob(decoded, mimeType || 'image/jpeg', fileName || 'blog_img.jpg');
+  const file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const fileId = file.getId();
+  return {
+    url: `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`,
+    fileId: fileId
+  };
+}
+
+// GET: Website aur Dashboard dono ke liye Active/All blogs fetch karna
+function doGet(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0];
+  const blogs = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    if (!rows[i][0]) continue;
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = rows[i][idx];
+    });
+    blogs.push(obj);
+  }
+
+  return ContentService
+    .createTextOutput(JSON.stringify(blogs.reverse()))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// POST: Create, Update, Delete Operations
+function doPost(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const data = JSON.parse(e.postData.contents);
+  const action = data.action || 'create';
+
+  // 1. CREATE BLOG
+  if (action === 'create') {
+    let imageUrl = data.imageUrl || '';
+    if (data.imageBase64) {
+      const saved = saveBase64ImageToDrive(data.imageBase64, data.fileName, data.mimeType);
+      imageUrl = saved.url;
+    }
+    const id = 'BLOG_' + new Date().getTime();
+    const createdAt = new Date().toISOString();
+    sheet.appendRow([
+      id,
+      data.title,
+      data.description,
+      imageUrl,
+      data.status || 'Active',
+      data.author || 'Admin',
+      createdAt
+    ]);
+    return ContentService
+      .createTextOutput(JSON.stringify({ success: true, message: 'Blog created', id, image: imageUrl }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // 2. UPDATE BLOG
+  if (action === 'update') {
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(data.id)) {
+        let imageUrl = rows[i][3];
+        if (data.imageBase64) {
+          const saved = saveBase64ImageToDrive(data.imageBase64, data.fileName, data.mimeType);
+          imageUrl = saved.url;
+        } else if (data.imageUrl) {
+          imageUrl = data.imageUrl;
+        }
+
+        sheet.getRange(i + 1, 2).setValue(data.title);
+        sheet.getRange(i + 1, 3).setValue(data.description);
+        sheet.getRange(i + 1, 4).setValue(imageUrl);
+        sheet.getRange(i + 1, 5).setValue(data.status || 'Active');
+
+        return ContentService
+          .createTextOutput(JSON.stringify({ success: true, message: 'Blog updated' }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+  }
+
+  // 3. DELETE BLOG
+  if (action === 'delete') {
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(data.id)) {
+        // Drive se image bhi trash mein bhejein (optional cleanup)
+        const imgUrl = String(rows[i][3]);
+        const match = imgUrl.match(/id=([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          try { DriveApp.getFileById(match[1]).setTrashed(true); } catch (err) {}
+        }
+        sheet.deleteRow(i + 1);
+        return ContentService
+          .createTextOutput(JSON.stringify({ success: true, message: 'Blog deleted' }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+  }
+
+  return ContentService
+    .createTextOutput(JSON.stringify({ success: false, message: 'Action failed or ID not found' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
