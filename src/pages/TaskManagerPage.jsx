@@ -724,7 +724,7 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
             />
           </div>
 
-          <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 5 }}>
+          {/* <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 5 }}>
             <label style={{ fontSize: 12, fontWeight: 600, color: T.textSoft }}>Task Details / Notes</label>
             <input
               type="text"
@@ -742,7 +742,30 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                 outline: "none",
               }}
             />
-          </div>
+          </div> */}
+
+          <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 5 }}>
+  <label style={{ fontSize: 12, fontWeight: 600, color: T.textSoft }}>Task Details / Notes</label>
+  <textarea
+    rows={3}
+    placeholder="Short instructions or deliverable details..."
+    value={description}
+    onChange={(e) => setDescription(e.target.value)}
+    style={{
+      padding: "9px 12px",
+      borderRadius: 9,
+      border: `1px solid ${T.border}`,
+      background: T.surface,
+      color: T.text,
+      fontFamily: bodyFont,
+      fontSize: 13,
+      outline: "none",
+      resize: "vertical",
+      minHeight: 76,
+      lineHeight: 1.45,
+    }}
+  />
+</div>
 
           <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "flex-end" }}>
             <button
@@ -1065,7 +1088,8 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                           </div>
 
                           {task.description && (
-                            <p style={{ margin: 0, fontSize: 12, color: T.textSoft, lineHeight: 1.45 }}>
+                            <p style={{ margin: 0, fontSize: 12, color: T.textSoft, lineHeight: 1.45, whiteSpace: "pre-wrap",
+      wordBreak: "break-word", }}>
                               {task.description}
                             </p>
                           )}
@@ -1500,7 +1524,7 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                 </div>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {/* <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <label style={{ fontSize: 12, fontWeight: 600, color: T.textSoft }}>Description / Notes</label>
                 <input
                   type="text"
@@ -1515,7 +1539,29 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                     fontSize: 13,
                   }}
                 />
-              </div>
+              </div> */}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+  <label style={{ fontSize: 12, fontWeight: 600, color: T.textSoft }}>Description / Notes</label>
+  <textarea
+    rows={3}
+    value={editingTask.description || ""}
+    onChange={(e) => setEditingTask({ ...editingTask, description: e.target.value })}
+    style={{
+      padding: "9px 12px",
+      borderRadius: 9,
+      border: `1px solid ${T.border}`,
+      background: T.bg,
+      color: T.text,
+      fontFamily: bodyFont,
+      fontSize: 13,
+      outline: "none",
+      resize: "vertical",
+      minHeight: 76,
+      lineHeight: 1.45,
+    }}
+  />
+</div>
 
               {/* Edit Reasons Section (Max 5) */}
               <div
