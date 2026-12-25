@@ -24,8 +24,16 @@ const SEO_TASKS_STORAGE_KEY = "dw_crm_seo_tasks_v1";
 const MAX_EDIT_REASONS = 5;
 
 const DEFAULT_CLIENTS = [
-   "DR.Rajendra Bansal",
+  "DR.Rajendra Bansal",
+  "Digital Whopper",
+  "Digital Whopper (the best marketing)",
+  "We Do Course",
+  "Dresszilla",
+  "Supreme Advertising",
   "Vedoz",
+  "MAC",
+  "The Homeopathic",
+  "Flow Care",
   "Archerior",
   "Archana Hospital",
   "NIKKI'S PRIDE",
@@ -35,11 +43,12 @@ const DEFAULT_CLIENTS = [
   "Tazafal",
   "Mittal",
   "TokuMoku",
+  "Taz Trails",
   "Hayat",
-  "Brother's Dhaba khatu",
+  "Brother's Dhaba Khatushyam",
   "Brother's Dhaba Kukas",
   "Jinee",
-  "Brother's Dhaba Mahua",
+  "Brother's Dhaba Mahuwa",
   "Buffet house",
 ];
 
