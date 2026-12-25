@@ -24,14 +24,23 @@ const SEO_TASKS_STORAGE_KEY = "dw_crm_seo_tasks_v1";
 const MAX_EDIT_REASONS = 5;
 
 const DEFAULT_CLIENTS = [
-  "Gud Mishri",
-  "Ekatra",
-  "Dresszilla",
-  "Supreme Advertising",
-  "Sahu Chai Wala",
-  "Mum & Daughter",
-  "Raja & Raya",
-  "Home Arte India",
+   "DR.Rajendra Bansal",
+  "Vedoz",
+  "Archerior",
+  "Archana Hospital",
+  "NIKKI'S PRIDE",
+  "Nanuwala",
+  "Mgckart",
+  "Induli",
+  "Tazafal",
+  "Mittal",
+  "TokuMoku",
+  "Hayat",
+  "Brother's Dhaba khatu",
+  "Brother's Dhaba Kukas",
+  "Jinee",
+  "Brother's Dhaba Mahua",
+  "Buffet house",
 ];
 
 const COLUMNS = [
