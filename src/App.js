@@ -22,6 +22,8 @@ import SeoAuditsPage from "./pages/SeoAuditsPage";
 import { PERM_SCRIPT_URL, APPROVAL_STORAGE_KEY } from "./config/portalNavConfig";
 import SocialMediaPostingPage from "./pages/SocialMediaPostingPage";
 import SeoTasksPage from "./pages/SeoTasksPage";
+import LeaveApprovalsPage from "./pages/LeaveApprovalsPage";
+import WeeklyTaskCalendarPage from "./pages/WeeklyTaskCalendarPage";
 
 export default function ITDashboard() {
   const [isAuthed, setIsAuthed] = useState(false);
@@ -90,6 +92,15 @@ export default function ITDashboard() {
       active = false;
     };
   }, [currentUser]);
+
+  useEffect(() => {
+    if (!isAuthed) return;
+    const healthUrl = "https://localdashboad-backend.onrender.com/";
+    const ping = () => fetch(healthUrl, { cache: "no-store" }).catch(() => {});
+    ping();
+    const id = setInterval(ping, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [isAuthed]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -227,6 +238,7 @@ export default function ITDashboard() {
                   {page === "SeoAudits" && "SEO Audit Leads"}
                   {page === "SocialMediaPosting" && "Social Media Posting"}
                   {page === "SeoTasks" && "SEO Task Board"}
+                  {page === "TaskCalendar" && "Weekly Task Calendar (Mon – Sat)"}
                 </h1>
                 <p style={{ fontFamily: bodyFont, fontSize: 12.5, color: T.textSoft, margin: "2px 0 0" }}>
                   {isAdmin ? "Admin Management Console" : "Employee Portal"}
@@ -450,6 +462,15 @@ export default function ITDashboard() {
                 </div>
               ))}
 
+              {page === "LeaveApprovals" &&
+  (isAdmin || userPermissions.canApproveLeaves ? (
+    <LeaveApprovalsPage currentUser={currentUser} />
+  ) : (
+    <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+      Access Denied
+    </div>
+  ))}
+
             {page === "Blogs" &&
               (isAdmin || userPermissions.canPublishBlogs ? (
                 <BlogsPage
@@ -538,6 +559,15 @@ export default function ITDashboard() {
                   Access Denied
                 </div>
               ))}
+
+              {page === "TaskCalendar" &&
+  (isAdmin || userPermissions.canViewTasks ? (
+    <WeeklyTaskCalendarPage currentUser={currentUser} searchQuery={searchQuery} />
+  ) : (
+    <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+      Access Denied
+    </div>
+  ))}
           </div>
         </main>
       </div>
