@@ -20,6 +20,13 @@ export const PORTAL_NAV_ITEMS = [
     adminOnly: false,
   },
   {
+    key: "TaskCalendar",
+    label: "Task Calendar",
+    permissionKey: "canViewTasks",
+    defaultAllowed: false,
+    adminOnly: false,
+  },
+  {
   key: "SocialMediaPosting",
   label: "Social Media Posting",
   permissionKey: "canViewSocialMediaPosting",

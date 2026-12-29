@@ -18,6 +18,7 @@ import {
   ListTodo,
  Share2,
   Search,
+  Calendar,
 } from "lucide-react";
 import {
   PORTAL_NAV_ITEMS,
@@ -43,6 +44,7 @@ const ICON_BY_PAGE = {
   Profile: User,
   SocialMediaPosting: Share2,
   SeoTasks: Search,
+  TaskCalendar: Calendar,
 };
 
 export function resolveUserPermissions(currentUser) {
