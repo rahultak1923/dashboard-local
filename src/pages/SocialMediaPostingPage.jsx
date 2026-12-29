@@ -44,7 +44,7 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
   const [dragOverZone, setDragOverZone] = useState(null);
   const [activePosterPopup, setActivePosterPopup] = useState(null);
 
-  // Default today; user can switch to All Dates / Yesterday / Select Date
+  // Default today: shows today + pending carry-over due tasks (hides future due dates)
   const [dateFilterMode, setDateFilterMode] = useState("today");
   const [customFilterDate, setCustomFilterDate] = useState(getLocalDateStr(0));
   const [clientFilter, setClientFilter] = useState("ALL");
@@ -190,22 +190,28 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
   const dateFilteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       const stage = getEffectiveStage(t);
-      const assignedDate = t.createdDate || (t.createdAt ? t.createdAt.slice(0, 10) : "");
+      const taskDueDate = t.dueDate || t.createdDate || (t.createdAt ? t.createdAt.slice(0, 10) : "");
       const completionDate = getTaskCompletionDate(t);
       const postedDate = t.postedDate || completionDate;
 
-      const matchesDate = (targetDate) => {
-        if (dateFilterMode === "all") return true;
-        if (dateFilterMode === "today") return targetDate === todayStr;
-        if (dateFilterMode === "yesterday") return targetDate === yesterdayStr;
-        if (dateFilterMode === "custom" && customFilterDate) return targetDate === customFilterDate;
-        return true;
-      };
-
-      const targetDate =
-        stage === "posting" ? postedDate : stage === "received" ? completionDate : assignedDate;
-
-      if (!matchesDate(targetDate)) return false;
+      if (dateFilterMode === "today") {
+        if (stage === "posting") {
+          if (postedDate !== todayStr) return false;
+        } else if (stage === "received") {
+          if (completionDate !== todayStr) return false;
+        } else {
+          // Today + previous pending due tasks; hide future due dates
+          if (!taskDueDate || taskDueDate > todayStr) return false;
+        }
+      } else if (dateFilterMode === "yesterday") {
+        const target =
+          stage === "posting" ? postedDate : stage === "received" ? completionDate : taskDueDate;
+        if (target !== yesterdayStr) return false;
+      } else if (dateFilterMode === "custom" && customFilterDate) {
+        const target =
+          stage === "posting" ? postedDate : stage === "received" ? completionDate : taskDueDate;
+        if (target !== customFilterDate) return false;
+      }
 
       if (clientFilter !== "ALL" && (t.clientName || "General Client") !== clientFilter) {
         return false;
@@ -258,7 +264,7 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
       >
         <PageHeader
           title="Social Media Posting Tracker"
-          subtitle="Date-wise client tasks track karein — Task Board par Done hote hi Received me aayega, phir drag & drop se Posting karein"
+          subtitle="Due date & completion date wise client tasks — aaj ke + pending purane tasks (future hide)"
         />
         <button
           type="button"
@@ -389,10 +395,10 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
               marginRight: 4,
             }}
           >
-            <Calendar size={14} color={T.primary} /> Check Date:
+            <Calendar size={14} color={T.primary} /> Schedule:
           </span>
           {[
-            { id: "today", label: `Today (${todayStr})` },
+            { id: "today", label: `Today (+ Pending) (${todayStr})` },
             { id: "yesterday", label: `Kal / Yesterday (${yesterdayStr})` },
             { id: "all", label: "All Dates" },
             { id: "custom", label: "Select Date" },
@@ -497,8 +503,10 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
                   const stage = getEffectiveStage(task);
                   const isReceivedReady = stage === "received";
                   const isPosted = stage === "posting";
-                  const createdDisplay =
-                    task.createdDate || (task.createdAt ? task.createdAt.slice(0, 10) : "N/A");
+                  const dueDisplay =
+                    task.dueDate || task.createdDate || (task.createdAt ? task.createdAt.slice(0, 10) : "N/A");
+                  const isCarryOver =
+                    stage === "assigned" && dueDisplay !== "N/A" && dueDisplay < todayStr;
                   const completedDisplay = getTaskCompletionDate(task);
                   const postedDisplay = task.postedDate || completedDisplay;
 
@@ -535,8 +543,8 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
                             <div style={{ fontFamily: displayFont, fontWeight: 700, fontSize: 14, color: T.text }}>
                               {task.clientName || "General Client"}
                             </div>
-                            <div style={{ fontFamily: monoFont, fontSize: 10.5, color: T.textFaint }}>
-                              {createdDisplay} • {task.id || taskId?.slice(-6)}
+                            <div style={{ fontFamily: monoFont, fontSize: 10.5, color: isCarryOver ? T.warn : T.textFaint }}>
+                              Due: {dueDisplay} {isCarryOver ? "• Pending" : ""} • {task.id || taskId?.slice(-6)}
                             </div>
                           </div>
                         </div>
@@ -577,14 +585,14 @@ export default function SocialMediaPostingPage({ currentUser, searchQuery = "" }
                               fontFamily: monoFont,
                               fontSize: 11,
                               fontWeight: 700,
-                              color: T.textFaint,
-                              background: T.bg,
-                              border: `1px solid ${T.border}`,
+                              color: isCarryOver ? T.warn : T.textFaint,
+                              background: isCarryOver ? T.warnSoft : T.bg,
+                              border: `1px solid ${isCarryOver ? T.warn : T.border}`,
                               padding: "5px 12px",
                               borderRadius: 999,
                             }}
                           >
-                            Pending ({task.status === "ongoing" ? "Ongoing" : "Assigned"})
+                            {isCarryOver ? "Carry-over Pending" : "Pending"} ({task.status === "ongoing" ? "Ongoing" : "Assigned"})
                           </span>
                         ) : isReceivedReady ? (
                           <div

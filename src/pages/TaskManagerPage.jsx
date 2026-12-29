@@ -81,7 +81,10 @@ export const getTaskCompletionDate = (task) => {
       return `${y}-${m}-${d}`;
     }
   }
-  if (task?.movedAt && (task?.status === "done" || task?.postingStage === "received" || task?.postingStage === "posting")) {
+  if (
+    task?.movedAt &&
+    (task?.status === "done" || task?.postingStage === "received" || task?.postingStage === "posting")
+  ) {
     const parsed = new Date(task.movedAt);
     if (!Number.isNaN(parsed.getTime())) {
       const y = parsed.getFullYear();
@@ -90,7 +93,7 @@ export const getTaskCompletionDate = (task) => {
       return `${y}-${m}-${d}`;
     }
   }
-  return task?.createdDate || (task?.createdAt ? task.createdAt.slice(0, 10) : "");
+  return task?.dueDate || task?.createdDate || (task?.createdAt ? task.createdAt.slice(0, 10) : "");
 };
 
 export const loadSavedTasks = () => {
@@ -128,12 +131,12 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("Medium");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(() => getLocalDateStr(0));
   const [assigneeEmail, setAssigneeEmail] = useState("");
   const [selectedClientOption, setSelectedClientOption] = useState(DEFAULT_CLIENTS[0]);
   const [customClientName, setCustomClientName] = useState("");
 
-  // Default today; user can switch to All Dates / Yesterday / Pick Date
+  // Default today: shows today + previous incomplete tasks; hides future due dates
   const [dateFilterMode, setDateFilterMode] = useState("today");
   const [customFilterDate, setCustomFilterDate] = useState(getLocalDateStr(0));
   const [clientFilter, setClientFilter] = useState("ALL");
@@ -272,6 +275,9 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
     e.preventDefault();
     if (!title.trim()) return;
 
+    const todayStr = getLocalDateStr(0);
+    const finalDueDate = dueDate || todayStr;
+
     const finalClient =
       selectedClientOption === "__CUSTOM__"
         ? customClientName.trim() || "General Client"
@@ -295,8 +301,8 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
       description: description.trim(),
       editReasons: [],
       priority,
-      dueDate: dueDate || "",
-      createdDate: getLocalDateStr(0),
+      dueDate: finalDueDate,
+      createdDate: todayStr,
       completedDate: "",
       status: "assigned",
       postingStage: "assigned",
@@ -331,7 +337,7 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
 
     setTitle("");
     setDescription("");
-    setDueDate("");
+    setDueDate(todayStr);
     setPriority("Medium");
     if (selectedClientOption === "__CUSTOM__") {
       setSelectedClientOption(finalClient);
@@ -352,8 +358,7 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
         : "assigned";
 
     const todayDate = getLocalDateStr(0);
-    const nextCompletedDate =
-      nextStage === "done" ? target.completedDate || todayDate : "";
+    const nextCompletedDate = nextStage === "done" ? target.completedDate || todayDate : "";
 
     const updatedFields = {
       status: nextStage,
@@ -446,9 +451,7 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
         : "assigned";
 
     const nextCompletedDate =
-      editingTask.status === "done"
-        ? editingTask.completedDate || getLocalDateStr(0)
-        : "";
+      editingTask.status === "done" ? editingTask.completedDate || getLocalDateStr(0) : "";
 
     let finalReasons = Array.isArray(editingTask.editReasons)
       ? editingTask.editReasons.slice(0, MAX_EDIT_REASONS)
@@ -555,21 +558,23 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
   const yesterdayStr = getLocalDateStr(-1);
 
   const filteredTasks = userScopedTasks.filter((t) => {
-    const assignedDate = t.createdDate || (t.createdAt ? t.createdAt.slice(0, 10) : "");
+    const taskDueDate = t.dueDate || t.createdDate || (t.createdAt ? t.createdAt.slice(0, 10) : "");
     const completionDate = getTaskCompletionDate(t);
-    const matchesDate = (targetDate) => {
-      if (dateFilterMode === "all") return true;
-      if (dateFilterMode === "today") return targetDate === todayStr;
-      if (dateFilterMode === "yesterday") return targetDate === yesterdayStr;
-      if (dateFilterMode === "custom" && customFilterDate) return targetDate === customFilterDate;
-      return true;
-    };
-
     const isDoneTask = t.status === "done";
-    if (isDoneTask) {
-      if (!matchesDate(completionDate)) return false;
-    } else if (!matchesDate(assignedDate)) {
-      return false;
+
+    if (dateFilterMode === "today") {
+      if (isDoneTask) {
+        if (completionDate !== todayStr) return false;
+      } else {
+        // Today + previous pending tasks; hide future due dates
+        if (!taskDueDate || taskDueDate > todayStr) return false;
+      }
+    } else if (dateFilterMode === "yesterday") {
+      const target = isDoneTask ? completionDate : taskDueDate;
+      if (target !== yesterdayStr) return false;
+    } else if (dateFilterMode === "custom" && customFilterDate) {
+      const target = isDoneTask ? completionDate : taskDueDate;
+      if (target !== customFilterDate) return false;
     }
 
     if (clientFilter !== "ALL" && (t.clientName || "General Client") !== clientFilter) {
@@ -619,8 +624,8 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
           title="Task Board & Assignment"
           subtitle={
             isAdmin
-              ? "Tasks create, assign, edit, delete aur date-wise track karein"
-              : `Aapke assigned tasks (${actorName}) — date filter se purane records dekhein`
+              ? "Due date se tasks fetch hote hain — aaj ke + pending purane tasks (future hide)"
+              : `Aapke tasks (${actorName}) — aaj ke + pending purane tasks`
           }
         />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -812,9 +817,10 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, color: T.textSoft }}>Due Date</label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: T.textSoft }}>Due Date *</label>
             <input
               type="date"
+              required
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               style={{
@@ -895,10 +901,10 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                 marginRight: 2,
               }}
             >
-              <Calendar size={14} color={T.primary} /> Assigned / Done Date:
+              <Calendar size={14} color={T.primary} /> Schedule:
             </span>
             {[
-              { id: "today", label: "Today" },
+              { id: "today", label: "Today (+ Pending)" },
               { id: "yesterday", label: "Yesterday (Kal)" },
               { id: "all", label: "All Dates" },
               { id: "custom", label: "Pick Date" },
@@ -1158,9 +1164,11 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                       const pStyle = PRIORITY_STYLE[task.priority] || PRIORITY_STYLE.Medium;
                       const showMoverBadge =
                         (task.status === "ongoing" || task.status === "done") && task.movedByName;
-                      const createdDisplay =
-                        task.createdDate || (task.createdAt ? task.createdAt.slice(0, 10) : "");
+                      const dueDisplay =
+                        task.dueDate || task.createdDate || (task.createdAt ? task.createdAt.slice(0, 10) : "");
                       const completedDisplay = getTaskCompletionDate(task);
+                      const isCarryOver =
+                        task.status !== "done" && dueDisplay && dueDisplay < todayStr;
                       const reasons = Array.isArray(task.editReasons) ? task.editReasons : [];
 
                       return (
@@ -1174,7 +1182,7 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                           }}
                           style={{
                             background: T.bg,
-                            border: `1px solid ${T.border}`,
+                            border: `1px solid ${isCarryOver ? T.warn : T.border}`,
                             borderRadius: 12,
                             padding: 12,
                             cursor: "grab",
@@ -1203,6 +1211,22 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                             </span>
 
                             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                              {isCarryOver && (
+                                <span
+                                  style={{
+                                    fontFamily: monoFont,
+                                    fontSize: 9.5,
+                                    fontWeight: 700,
+                                    color: T.warn,
+                                    background: T.warnSoft,
+                                    padding: "2px 6px",
+                                    borderRadius: 999,
+                                  }}
+                                >
+                                  Pending
+                                </span>
+                              )}
+
                               <span
                                 style={{
                                   fontFamily: monoFont,
@@ -1329,9 +1353,9 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                                   <b>{task.assignedToName}</b>
                                 </span>
                               </div>
-                              {createdDisplay && (
+                              {dueDisplay && (
                                 <span style={{ fontFamily: monoFont, fontSize: 10, color: T.textFaint }}>
-                                  Assigned: {createdDisplay}
+                                  Due: {dueDisplay}
                                 </span>
                               )}
                               {task.status === "done" && completedDisplay && (
@@ -1342,12 +1366,6 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
                             </div>
 
                             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              {task.dueDate && (
-                                <span style={{ fontFamily: monoFont, fontSize: 10.5, color: T.textFaint }}>
-                                  Due: {task.dueDate}
-                                </span>
-                              )}
-
                               {showMoverBadge && (
                                 <button
                                   type="button"
@@ -1878,7 +1896,6 @@ export default function TaskManagerPage({ currentUser, searchQuery = "" }) {
     </div>
   );
 }
-
 
 
 
