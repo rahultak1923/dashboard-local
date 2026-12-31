@@ -24,6 +24,9 @@ import SocialMediaPostingPage from "./pages/SocialMediaPostingPage";
 import SeoTasksPage from "./pages/SeoTasksPage";
 import LeaveApprovalsPage from "./pages/LeaveApprovalsPage";
 import WeeklyTaskCalendarPage from "./pages/WeeklyTaskCalendarPage";
+import ClientContentPlannerPage from "./pages/ClientContentPlannerPage";
+import SocialMediaWorkingSheetPage from "./pages/SocialMediaWorkingSheetPage";
+import CreateWorkingSheetPage from "./pages/CreateWorkingSheetPage";
 
 export default function ITDashboard() {
   const [isAuthed, setIsAuthed] = useState(false);
@@ -239,6 +242,9 @@ export default function ITDashboard() {
                   {page === "SocialMediaPosting" && "Social Media Posting"}
                   {page === "SeoTasks" && "SEO Task Board"}
                   {page === "TaskCalendar" && "Weekly Task Calendar (Mon – Sat)"}
+                  {page === "ContentPlanner" && "Client Content Planner"}
+                  {page === "SocialWorkingSheet" && "Social Media Working Sheet"}
+                  {page === "CreateWorkingSheet" && "Create Working Sheet"}
                 </h1>
                 <p style={{ fontFamily: bodyFont, fontSize: 12.5, color: T.textSoft, margin: "2px 0 0" }}>
                   {isAdmin ? "Admin Management Console" : "Employee Portal"}
@@ -471,6 +477,24 @@ export default function ITDashboard() {
     </div>
   ))}
 
+  {page === "SocialWorkingSheet" &&
+  (isAdmin || userPermissions.canViewTasks ? (
+    <SocialMediaWorkingSheetPage currentUser={currentUser} searchQuery={searchQuery} />
+  ) : (
+    <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+      Access Denied
+    </div>
+  ))}
+
+  {page === "CreateWorkingSheet" &&
+  (isAdmin || userPermissions.canViewTasks ? (
+    <CreateWorkingSheetPage searchQuery={searchQuery} />
+  ) : (
+    <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+      Access Denied
+    </div>
+  ))}
+
             {page === "Blogs" &&
               (isAdmin || userPermissions.canPublishBlogs ? (
                 <BlogsPage
@@ -563,6 +587,15 @@ export default function ITDashboard() {
               {page === "TaskCalendar" &&
   (isAdmin || userPermissions.canViewTasks ? (
     <WeeklyTaskCalendarPage currentUser={currentUser} searchQuery={searchQuery} />
+  ) : (
+    <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
+      Access Denied
+    </div>
+  ))}
+
+  {page === "ContentPlanner" &&
+  (isAdmin || userPermissions.canViewTasks ? (
+    <ClientContentPlannerPage currentUser={currentUser} />
   ) : (
     <div style={{ padding: 40, textAlign: "center", color: T.textFaint }}>
       Access Denied
